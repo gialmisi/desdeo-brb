@@ -1,0 +1,14 @@
+version: 2
+updates:
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    # Security updates only; no routine version-update PRs.
+    open-pull-requests-limit: 0
+    groups:
+      # Bundle all security bumps of a run into a single PR.
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"
