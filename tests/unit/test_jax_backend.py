@@ -13,7 +13,7 @@ from desdeo_brb.inference import (
 from desdeo_brb.jax_backend import JAX_AVAILABLE
 from desdeo_brb.utils import build_rule_antecedent_indices, pad_referential_values
 
-pytestmark = pytest.mark.skipif(not JAX_AVAILABLE, reason="JAX not installed")
+pytestmark = pytest.mark.requires_jax
 
 if JAX_AVAILABLE:
     import jax
