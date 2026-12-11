@@ -11,18 +11,10 @@ import pytest
 from numpy.testing import assert_allclose
 
 from desdeo_brb.brb import BRBModel
-from desdeo_brb.jax_backend import JAX_AVAILABLE
 from desdeo_brb.models import RuleBase
 
 PRECEDENT_RV = [np.linspace(0.0, 1.0, 4)]
 CONSEQUENT_RV = np.array([0.0, 0.5, 1.0])
-
-
-def _data(seed=0, n=120):
-    rng = np.random.default_rng(seed)
-    X = rng.random((n, 1))
-    y = (np.sin(6.0 * X[:, 0]) + 1.0) / 2.0
-    return X, y
 
 
 def _incomplete_rule_base():
@@ -44,9 +36,9 @@ NUMPY_METHODS = ["SLSQP", "trust-constr", "DE"]
 
 
 @pytest.mark.parametrize("method", NUMPY_METHODS)
-def test_complete_by_default_on_every_numpy_method(method):
+def test_complete_by_default_on_every_numpy_method(method, sine_data):
     """Without asking for it, training still returns a complete rule base."""
-    X, y = _data()
+    X, y = sine_data()
     model = BRBModel(PRECEDENT_RV, CONSEQUENT_RV)
     model.fit(X, y, method=method, optimizer_options={"maxiter": 40})
 
@@ -55,9 +47,9 @@ def test_complete_by_default_on_every_numpy_method(method):
 
 
 @pytest.mark.parametrize("method", NUMPY_METHODS)
-def test_rows_never_exceed_one_when_incomplete_is_allowed(method):
+def test_rows_never_exceed_one_when_incomplete_is_allowed(method, sine_data):
     """The cap still holds. Only the equality is gone."""
-    X, y = _data()
+    X, y = sine_data()
     model = BRBModel(PRECEDENT_RV, CONSEQUENT_RV)
     model.fit(X, y, method=method, allow_incomplete=True, optimizer_options={"maxiter": 40})
 
@@ -66,13 +58,13 @@ def test_rows_never_exceed_one_when_incomplete_is_allowed(method):
     assert np.all(model.rule_base.belief_degrees >= -1e-9)
 
 
-def test_an_incomplete_rule_base_stays_incomplete_by_default():
+def test_an_incomplete_rule_base_stays_incomplete_by_default(sine_data):
     """The default follows the rule base rather than silently completing it.
 
     Forcing completeness here would discard ignorance the caller deliberately
     expressed, which is the whole point of being able to express it.
     """
-    X, y = _data()
+    X, y = sine_data()
     model = BRBModel(PRECEDENT_RV, CONSEQUENT_RV, rule_base=_incomplete_rule_base())
     assert not model.rule_base.is_complete
 
@@ -82,9 +74,9 @@ def test_an_incomplete_rule_base_stays_incomplete_by_default():
     assert np.all(model.rule_base.belief_degrees.sum(axis=1) <= 1.0 + 1e-6)
 
 
-def test_an_incomplete_rule_base_can_be_completed_on_request():
+def test_an_incomplete_rule_base_can_be_completed_on_request(sine_data):
     """Passing the flag explicitly still overrides what the rule base implies."""
-    X, y = _data()
+    X, y = sine_data()
     model = BRBModel(PRECEDENT_RV, CONSEQUENT_RV, rule_base=_incomplete_rule_base())
 
     model.fit(X, y, method="SLSQP", allow_incomplete=False, optimizer_options={"maxiter": 40})
@@ -127,7 +119,7 @@ def test_total_ignorance_predicts_the_midpoint_through_the_whole_model():
     assert not result.is_complete
 
 
-@pytest.mark.skipif(not JAX_AVAILABLE, reason="JAX not installed")
+@pytest.mark.requires_jax
 @pytest.mark.parametrize("allow_incomplete", [False, True])
 @pytest.mark.parametrize(
     "consequents",
@@ -184,9 +176,9 @@ def test_jax_reparameterisation_matches_the_numpy_decoder(allow_incomplete, cons
         assert_allclose(decoded.block_sums, 1.0, atol=1e-9)
 
 
-@pytest.mark.skipif(not JAX_AVAILABLE, reason="JAX not installed")
-def test_jax_training_respects_the_cap():
-    X, y = _data()
+@pytest.mark.requires_jax
+def test_jax_training_respects_the_cap(sine_data):
+    X, y = sine_data()
     model = BRBModel(PRECEDENT_RV, CONSEQUENT_RV, backend="jax")
     model.fit(X, y, allow_incomplete=True, optimizer_options={"maxiter": 40})
 

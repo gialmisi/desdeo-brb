@@ -15,7 +15,6 @@ from numpy.testing import assert_allclose
 
 from desdeo_brb.brb import BRBModel
 from desdeo_brb.inference import compute_combined_belief_degrees, compute_output
-from desdeo_brb.jax_backend import JAX_AVAILABLE
 from desdeo_brb.models import RuleBase
 
 PRECEDENT_RV = [np.linspace(0.0, 1.0, 4)]
@@ -24,21 +23,14 @@ SECOND = np.array([100.0, 250.0, 400.0])
 BOTH = [FIRST, SECOND]
 
 
-def _data(n=80, seed=5):
-    rng = np.random.default_rng(seed)
-    X = rng.random((n, 1))
-    y = np.column_stack([(np.sin(6.0 * X[:, 0]) + 1.0) / 2.0, 100.0 + 300.0 * X[:, 0] ** 2])
-    return X, y
-
-
-def test_a_single_output_rule_base_is_unchanged():
+def test_a_single_output_rule_base_is_unchanged(sine_data):
     """Passing one array behaves exactly as before, with no output axis."""
     model = BRBModel(PRECEDENT_RV, FIRST)
 
     assert model.rule_base.n_outputs == 1
     assert model.rule_base.consequent_group_sizes is None
 
-    X, _ = _data()
+    X, _ = sine_data(seed=5, n=80, n_outputs=2)
     result = model.predict(X)
     assert result.output.shape == (len(X),)
     assert result.ignorance.shape == (len(X),)
@@ -56,9 +48,9 @@ def test_outputs_keep_their_own_grades():
     assert_allclose(rule_base.block_sums, 1.0, atol=1e-12)
 
 
-def test_prediction_gains_an_output_axis():
+def test_prediction_gains_an_output_axis(sine_data):
     model = BRBModel(PRECEDENT_RV, BOTH)
-    X, _ = _data(n=7)
+    X, _ = sine_data(seed=5, n=7, n_outputs=2)
     result = model.predict(X)
 
     assert result.output.shape == (7, 2)
@@ -70,14 +62,14 @@ def test_prediction_gains_an_output_axis():
     assert np.all((result.output[:, 1] >= SECOND.min()) & (result.output[:, 1] <= SECOND.max()))
 
 
-def test_outputs_are_independent_of_each_other():
+def test_outputs_are_independent_of_each_other(sine_data):
     """Combining two outputs together equals combining each on its own.
 
     The activation weights depend only on the antecedents, so an output cannot
     be influenced by what the rules say about a different objective.
     """
     model_both = BRBModel(PRECEDENT_RV, BOTH)
-    X, _ = _data(n=12)
+    X, _ = sine_data(seed=5, n=12, n_outputs=2)
 
     joint = model_both.predict(X)
 
@@ -185,10 +177,10 @@ def test_kernels_accept_group_sizes_directly():
         assert_allclose(output[:, o], compute_output(alone, consequents[block]), atol=1e-12)
 
 
-def test_a_utility_function_per_output():
+def test_a_utility_function_per_output(sine_data):
     """A sequence of utilities applies one to each output; None leaves it be."""
     model = BRBModel(PRECEDENT_RV, BOTH, utility_fn=[lambda d: d * 10.0, None])
-    X, _ = _data(n=5)
+    X, _ = sine_data(seed=5, n=5, n_outputs=2)
     result = model.predict(X)
 
     plain = BRBModel(PRECEDENT_RV, BOTH).predict(X)
@@ -198,8 +190,8 @@ def test_a_utility_function_per_output():
 
 @pytest.mark.parametrize("method", ["SLSQP", "trust-constr", "DE"])
 @pytest.mark.parametrize("allow_incomplete", [False, True])
-def test_training_respects_every_block(method, allow_incomplete):
-    X, y = _data()
+def test_training_respects_every_block(method, allow_incomplete, sine_data):
+    X, y = sine_data(seed=5, n=80, n_outputs=2)
     model = BRBModel(PRECEDENT_RV, BOTH)
     model.fit(
         X, y, method=method, allow_incomplete=allow_incomplete, optimizer_options={"maxiter": 40}
@@ -211,8 +203,8 @@ def test_training_respects_every_block(method, allow_incomplete):
         assert_allclose(block_sums, 1.0, atol=1e-6)
 
 
-def test_a_mismatched_target_is_rejected():
-    X, y = _data()
+def test_a_mismatched_target_is_rejected(sine_data):
+    X, y = sine_data(seed=5, n=80, n_outputs=2)
     with pytest.raises(ValueError, match="n_samples, 2"):
         BRBModel(PRECEDENT_RV, BOTH).fit(X, y[:, 0], method="SLSQP")
 
@@ -220,9 +212,9 @@ def test_a_mismatched_target_is_rejected():
         BRBModel(PRECEDENT_RV, FIRST).fit(X, y, method="SLSQP")
 
 
-@pytest.mark.skipif(not JAX_AVAILABLE, reason="JAX not installed")
-def test_backends_agree_on_multi_output():
-    X, _ = _data(n=15)
+@pytest.mark.requires_jax
+def test_backends_agree_on_multi_output(sine_data):
+    X, _ = sine_data(seed=5, n=15, n_outputs=2)
     outputs = {}
     for backend in ("numpy", "jax"):
         model = BRBModel(PRECEDENT_RV, BOTH, backend=backend, utility_fn=lambda d: 2.0 * d + 7.0)
@@ -235,10 +227,10 @@ def test_backends_agree_on_multi_output():
     assert_allclose(outputs["numpy"], outputs["jax"], atol=1e-8)
 
 
-@pytest.mark.skipif(not JAX_AVAILABLE, reason="JAX not installed")
+@pytest.mark.requires_jax
 @pytest.mark.parametrize("allow_incomplete", [False, True])
-def test_jax_training_respects_every_block(allow_incomplete):
-    X, y = _data()
+def test_jax_training_respects_every_block(allow_incomplete, sine_data):
+    X, y = sine_data(seed=5, n=80, n_outputs=2)
     model = BRBModel(PRECEDENT_RV, BOTH, backend="jax")
     model.fit(X, y, allow_incomplete=allow_incomplete, optimizer_options={"maxiter": 40})
 
@@ -306,7 +298,7 @@ def test_scaling_balances_outputs_with_different_units():
     assert first == pytest.approx(second, rel=0.25)
 
 
-@pytest.mark.skipif(not JAX_AVAILABLE, reason="JAX not installed")
+@pytest.mark.requires_jax
 def test_scaling_is_what_balances_them():
     """Turning the scaling off lets the wider objective dominate.
 
@@ -332,9 +324,9 @@ def test_scaling_is_what_balances_them():
     assert first_scaled < first_unscaled
 
 
-def test_a_single_output_loss_is_left_alone():
+def test_a_single_output_loss_is_left_alone(sine_data):
     """Scaling must not change a single-output fit or its reported score."""
-    X, y = _data()
+    X, y = sine_data(seed=5, n=80, n_outputs=2)
     y = y[:, 0]
 
     scores = []

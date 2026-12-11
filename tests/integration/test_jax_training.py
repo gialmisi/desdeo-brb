@@ -7,10 +7,9 @@ import pytest
 from numpy.testing import assert_allclose
 
 from desdeo_brb.brb import BRBModel
-from desdeo_brb.jax_backend import JAX_AVAILABLE
 from desdeo_brb.utils import generate_uniform_referential_values
 
-pytestmark = pytest.mark.skipif(not JAX_AVAILABLE, reason="JAX not installed")
+pytestmark = pytest.mark.requires_jax
 
 
 def f_xsinx2(x: np.ndarray) -> float:
