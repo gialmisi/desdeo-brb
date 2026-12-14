@@ -1,13 +1,16 @@
 """Tests for desdeo_brb.utils."""
 
 import numpy as np
-from numpy.testing import assert_array_equal
+import pytest
+from numpy.testing import assert_allclose, assert_array_equal
 
 from desdeo_brb.utils import (
     build_rule_antecedent_indices,
     cartesian_product,
+    count_rules,
     generate_uniform_referential_values,
     pad_referential_values,
+    referential_values_from_data,
     unpad_referential_values,
 )
 
@@ -104,3 +107,49 @@ class TestPadReferentialValues:
         unpad = unpad_referential_values(padded, lengths)
         unpad[0][0] = 999.0
         assert padded[0, 0] == 1.0
+
+
+def test_referential_values_from_data_spans_each_column():
+    """Each column gets n evenly spaced values from its minimum to its maximum."""
+    data = np.array([[0.0, 10.0], [1.0, 30.0], [2.0, 20.0]])
+    values = referential_values_from_data(data, 3)
+    assert len(values) == 2
+    assert_allclose(values[0], [0.0, 1.0, 2.0])
+    assert_allclose(values[1], [10.0, 20.0, 30.0])
+
+
+def test_referential_values_from_data_count_per_column():
+    """A sequence gives each column its own number of values."""
+    data = np.array([[0.0, 0.0], [1.0, 1.0]])
+    values = referential_values_from_data(data, [2, 5])
+    assert [len(v) for v in values] == [2, 5]
+
+
+def test_referential_values_from_data_constant_column():
+    """A constant column gets its single value rather than a degenerate grid."""
+    data = np.array([[0.0, 7.0], [1.0, 7.0]])
+    values = referential_values_from_data(data, 3)
+    assert_allclose(values[1], [7.0])
+
+
+@pytest.mark.parametrize(
+    ("data", "n", "match"),
+    [
+        (np.array([1.0, 2.0]), 3, "2-D"),
+        (np.empty((0, 2)), 3, "non-empty"),
+        (np.array([[0.0], [np.nan]]), 3, "finite"),
+        (np.array([[0.0, 1.0]]), [3], "1 entries but data has 2 columns"),
+        (np.array([[0.0], [1.0]]), 1, "at least 2"),
+    ],
+)
+def test_referential_values_from_data_rejects_bad_input(data, n, match):
+    """Malformed data or counts raise a ValueError that names the problem."""
+    with pytest.raises(ValueError, match=match):
+        referential_values_from_data(data, n)
+
+
+def test_count_rules():
+    """The rule count is the product of the referential value counts."""
+    assert count_rules([np.zeros(3), np.zeros(4)]) == 12
+    assert count_rules([np.zeros(3)] * 10) == 59_049
+    assert isinstance(count_rules([np.zeros(2)]), int)
