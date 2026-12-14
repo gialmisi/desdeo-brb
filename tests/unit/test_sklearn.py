@@ -131,3 +131,36 @@ def test_the_trained_model_is_available_for_explanation():
     assert regressor.rule_base_ is regressor.model_.rule_base
     assert_allclose(regressor.predict(X[:3]), regressor.model_.predict_values(X[:3]))
     assert "Prediction" in regressor.model_.explain(X[:1])
+
+
+# scikit-learn's own estimator checks. Several of them train on datasets with
+# ten features. A full rule base over ten inputs has 2**10 = 1,024 rules even
+# with two referential values each, which takes minutes to train; with the
+# default three it has 59,049. That is the rule explosion inherent to belief
+# rule bases, not a defect, so those checks are run against a low max_rules
+# and are expected to stop at the guard.
+_TEN_FEATURES = (
+    "trains on ten features; a full rule base over ten inputs is too large to train in a test"
+)
+EXPECTED_FAILED_CHECKS = {
+    "check_dtype_object": _TEN_FEATURES,
+    "check_regressors_train": _TEN_FEATURES,
+    "check_regressors_int": _TEN_FEATURES,
+    "check_regressor_data_not_an_array": _TEN_FEATURES,
+    "check_regressor_multioutput": _TEN_FEATURES,
+}
+
+
+def test_scikit_learn_estimator_checks():
+    """BRBRegressor passes scikit-learn's estimator checks, apart from the above."""
+    from sklearn.utils.estimator_checks import check_estimator
+
+    regressor = BRBRegressor(n_referential_values=2, max_rules=100, **FAST)
+    results = check_estimator(
+        regressor, expected_failed_checks=EXPECTED_FAILED_CHECKS, on_fail=None
+    )
+    failed = [r["check_name"] for r in results if r["status"] == "failed"]
+    assert not failed, f"unexpected failures: {failed}"
+    # An expected failure that starts passing should be removed from the list.
+    passing = {r["check_name"] for r in results if r["status"] == "passed"}
+    assert not passing & set(EXPECTED_FAILED_CHECKS)

@@ -199,6 +199,12 @@ class BRBRegressor(RegressorMixin, BaseEstimator):
         X = validate_data(self, X, reset=False, dtype=np.float64)
         return self.model_.predict_values(X)
 
+    def __sklearn_tags__(self):
+        tags = super().__sklearn_tags__()
+        # Several outputs are fitted jointly, each with its own grades.
+        tags.target_tags.multi_output = True
+        return tags
+
     def _precedent_values(self, X: np.ndarray) -> list[np.ndarray]:
         """Return the input referential values: given, from the rule base, or from *X*."""
         if self.precedent_referential_values is not None:
