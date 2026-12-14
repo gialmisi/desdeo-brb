@@ -99,8 +99,10 @@ nav:
       - Training: training.md
       - Explainability: explainability.md
       - Backends: backends.md
+      - Using scikit-learn: scikit-learn.md
   - API reference:
       - BRBModel: api/brb.md
+      - BRBRegressor: api/sklearn.md
       - Models: api/models.md
       - Inference: api/inference.md
       - JAX backend: api/jax_backend.md

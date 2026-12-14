@@ -31,8 +31,11 @@ _INCOMPLETE_SEED = 1e-2
 class BRBModel:
     """A trainable Belief Rule-Based inference model.
 
-    Implements an sklearn-compatible interface (``fit``, ``predict``, ``score``,
-    ``get_params``, ``set_params``) for building and using BRB systems.
+    Builds, trains and explains a BRB system. The interface resembles
+    scikit-learn's (``fit``, ``predict``, ``score``, ``get_params``,
+    ``set_params``), but a ``BRBModel`` can predict without being trained and
+    ``fit`` continues from the current rule base, as expert systems need. For
+    a scikit-learn estimator, use :class:`~desdeo_brb.sklearn.BRBRegressor`.
 
     Args:
         precedent_referential_values: List of 1D sorted arrays, one per

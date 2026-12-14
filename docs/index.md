@@ -3,7 +3,7 @@
 **A trainable Belief Rule-Based (BRB) inference system for Python.**
 
 `desdeo-brb` implements the RIMER methodology for Belief Rule-Based systems
-[@YangEtAl2006; @ChenEtAl2011] with a scikit-learn-compatible API, multiple
+[@YangEtAl2006; @ChenEtAl2011] with a scikit-learn estimator, multiple
 optimization backends, and first-class explainability.
 
 ## Features
@@ -13,7 +13,7 @@ optimization backends, and first-class explainability.
 - Incomplete rules, where a rule may leave belief unassigned as ignorance
 - Extended antecedents, where a rule sits between referential values rather
   than only at them
-- scikit-learn-style `fit()` / `predict()` API
+- A scikit-learn estimator, `BRBRegressor`, for pipelines, cross-validation and grid search
 - Multiple training backends: NumPy (SLSQP, trust-constr, DE), JAX (L-BFGS-B with autodiff), and Pyomo (IPOPT with exact Hessians)
 - Multi-start optimization for non-convex problems
 - Adaptive referential value training

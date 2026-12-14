@@ -3,7 +3,7 @@
 `desdeo-brb` requires Python 3.10 or later. Install from PyPI:
 
 ```bash
-pip install desdeo-brb          # Core (NumPy + SciPy)
+pip install desdeo-brb          # Core (NumPy, SciPy, scikit-learn)
 pip install desdeo-brb[jax]     # + JAX backend
 pip install desdeo-brb[pyomo]   # + Pyomo/IPOPT backend
 pip install desdeo-brb[all]     # Everything

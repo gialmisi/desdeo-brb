@@ -5,6 +5,32 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **`BRBRegressor`**, a scikit-learn estimator wrapping `BRBModel`, in
+  `desdeo_brb.sklearn` and exported from `desdeo_brb`. `BRBModel` itself is not
+  a scikit-learn estimator, as the documentation previously claimed: `clone()`
+  and `cross_val_score()` failed on it. `BRBRegressor` works with `clone`,
+  `Pipeline`, `cross_val_score` and `GridSearchCV`.
+  - Its constructor takes `BRBModel`'s arguments and all of `fit`'s training
+    options, so they can be tuned. Every `fit` builds and trains a fresh model.
+  - Referential values are optional: `fit` derives them from the training
+    data (`n_referential_values`, `n_consequent_values`), or takes them from a
+    starting `rule_base`, which is copied rather than modified.
+  - `max_rules` (default 10,000) refuses rule bases too large to train.
+  - `predict` returns an array; `score` is R²; the trained model is in `model_`.
+  - The tests run scikit-learn's `check_estimator`. Checks that train on
+    ten-feature datasets are expected to stop at the `max_rules` guard.
+- `utils.referential_values_from_data` and `utils.count_rules`.
+- A "Using scikit-learn" guide and API page.
+
+### Dependencies
+
+- `scikit-learn>=1.6` is now a core dependency (previously a development
+  dependency only).
+
 ## [1.1.0] - 2026-09-18
 
 ### Added

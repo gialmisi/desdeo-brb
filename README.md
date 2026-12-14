@@ -29,15 +29,16 @@ degrees, rule weights, attribute weights, and referential values are all
 optimizable), supports varying-length referential values per attribute,
 predicts one or several consequent attributes, allows rules to leave belief
 unassigned as ignorance, and offers an optional JAX backend for JIT-compiled
-inference and exact-gradient training via autodiff. The `BRBModel` class follows the
-[scikit-learn estimator interface](https://scikit-learn.org/stable/developers/develop.html)
-(`fit`, `predict`, `score`, `get_params`, `set_params`), making it easy to
-integrate into existing ML workflows and pipelines.
+inference and exact-gradient training via autodiff. `BRBRegressor` follows the
+[scikit-learn estimator interface](https://scikit-learn.org/stable/developers/develop.html),
+so a rule base learned from data works in pipelines, cross-validation and
+grid searches, while `BRBModel` keeps the expert-knowledge workflow of
+building, inspecting and refining a rule base directly.
 
 ## Installation
 
 ```bash
-pip install desdeo-brb          # Core (NumPy + SciPy)
+pip install desdeo-brb          # Core (NumPy, SciPy, scikit-learn)
 pip install desdeo-brb[jax]     # + JAX backend
 pip install desdeo-brb[pyomo]   # + Pyomo/IPOPT backend
 pip install desdeo-brb[all]     # Everything
@@ -86,7 +87,7 @@ See `notebooks/01_getting_started.ipynb` for a full walkthrough with plots.
 
 ## API reference
 
-`BRBModel` follows the [scikit-learn estimator interface](https://scikit-learn.org/stable/developers/develop.html) and can be used anywhere an sklearn estimator is expected (e.g., `cross_val_score`, `GridSearchCV`, pipelines).
+`BRBModel` is the main class for building, training and explaining a rule base. For use with scikit-learn, `BRBRegressor` wraps it in the [scikit-learn estimator interface](https://scikit-learn.org/stable/developers/develop.html), so it can be used anywhere a scikit-learn estimator is expected (e.g., `cross_val_score`, `GridSearchCV`, pipelines); see [Using scikit-learn](https://desdeo-brb.readthedocs.io/en/latest/scikit-learn/) and below.
 
 | Symbol                                                          | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -96,7 +97,7 @@ See `notebooks/01_getting_started.ipynb` for a full walkthrough with plots.
 | `.predict(X)`                                                   | Full inference. Returns an `InferenceResult` with all intermediate quantities.                                                                                                                                                                                                                                                                                                                                                                                           |
 | `.predict_values(X)`                                            | Scalar outputs only, shape `(n_samples,)`, or `(n_samples, n_outputs)` with several outputs.                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `.score(X, y)`                                                  | Negative MSE (sklearn convention: higher is better).                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `.get_params()` / `.set_params()`                               | Sklearn-compatible parameter access.                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `.get_params()` / `.set_params()`                               | Parameter access in the style of scikit-learn.                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `.rule_base`                                                    | The current `RuleBase` (belief degrees, weights, referential values, and either `rule_antecedent_indices` or `antecedent_beliefs`).                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 **`InferenceResult` fields:**
@@ -111,6 +112,16 @@ See `notebooks/01_getting_started.ipynb` for a full walkthrough with plots.
 | `input_belief_distributions` | Per-attribute input beliefs (list of arrays)                   |
 | `dominant_rules(top_k)`      | Indices of the top-k most activated rules per sample           |
 | `to_dict()`                  | JSON-serializable summary                                      |
+
+**`BRBRegressor`** (a scikit-learn estimator wrapping `BRBModel`):
+
+| Symbol | Description |
+| ------ | ----------- |
+| `BRBRegressor(...)` | Takes `BRBModel`'s arguments and all of its training options (`method`, `n_restarts`, ...) as parameters, so scikit-learn can tune them. Referential values are optional: when left out, `fit` spaces `n_referential_values` values over each input's range in the data (and `n_consequent_values` over each output's). `max_rules` (default 10,000) caps the rule base size. |
+| `.fit(X, y)` | Builds a fresh `BRBModel` from the parameters and trains it. |
+| `.predict(X)` | Array of predictions, shape `(n_samples,)` or `(n_samples, n_outputs)`. |
+| `.score(X, y)` | R², as for every scikit-learn regressor. |
+| `.model_` / `.rule_base_` | The trained `BRBModel` and its `RuleBase`, for `explain()`, `describe_rule()` and the rest. |
 
 See source docstrings for full details.
 
