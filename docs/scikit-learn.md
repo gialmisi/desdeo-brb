@@ -6,7 +6,9 @@ holds. scikit-learn expects the opposite of both, so `BRBModel` is not itself
 a scikit-learn estimator. [`BRBRegressor`][desdeo_brb.sklearn.BRBRegressor]
 is: it wraps a `BRBModel` in scikit-learn's estimator contract, so a belief
 rule base works with `clone`, `Pipeline`, `cross_val_score`, `GridSearchCV`
-and the rest of scikit-learn's model selection tools.
+and the rest of scikit-learn's model selection tools. For a worked example
+that moves between BRB and other scikit-learn models, see
+`notebooks/06_scikit_learn.ipynb` in the repository.
 
 Use `BRBRegressor` to learn a rule base from data. Use `BRBModel` to build a
 rule base from expert knowledge, to predict without training, or to keep

@@ -9,6 +9,7 @@ Worked examples demonstrating `desdeo-brb` features.
 | `03_expert_knowledge.ipynb` | Expert rules + training: pipeline leak detection |
 | `04_explainability.ipynb` | Interpreting models and predictions |
 | `05_incomplete_and_multi_output.ipynb` | Ignorance, utility bounds, and several consequent attributes |
+| `06_scikit_learn.ipynb` | `BRBRegressor` among scikit-learn models: pipelines, grid search, distillation, expert rule bases, ensembles |
 
 ## Running the notebooks
 
