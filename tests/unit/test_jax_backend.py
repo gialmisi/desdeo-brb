@@ -1,5 +1,7 @@
 """Tests for desdeo_brb.jax_backend."""
 
+from unittest.mock import patch
+
 import numpy as np
 import pytest
 from numpy.testing import assert_allclose
@@ -23,6 +25,8 @@ if JAX_AVAILABLE:
         compute_activation_weights_jax,
         compute_combined_belief_degrees_jax,
         full_inference_jax,
+        full_inference_jax_unconstrained,
+        full_inference_jax_unconstrained_jit,
         input_transform_jax,
     )
 
@@ -229,6 +233,104 @@ def test_full_inference_jax_is_differentiable():
     grad = jax.grad(loss)(flat_params)
     assert grad.shape == flat_params.shape
     assert jnp.all(jnp.isfinite(grad))
+
+
+def test_unconstrained_inference_uses_independent_rule_weights():
+    """At the midpoint both rules fire, so their relative weights affect the output."""
+    inputs = {
+        "X": jnp.array([[0.5]]),
+        "consequent_rv": jnp.array([0.0, 1.0]),
+        "rule_antecedent_indices": jnp.array([[0], [1]]),
+        "n_rules": 2,
+        "n_consequents": 2,
+        "n_attributes": 1,
+        "rv_lengths": (2,),
+    }
+    # Rule logits log(3) and 0 give weights (3/4, 1/2) under sigmoid,
+    # versus (3/4, 1/4) under softmax. The attribute logits are both zero.
+    flat = jnp.array([np.log(4), 0, 0, np.log(3), np.log(3), 0, 0, 0, 1, 0])
+    constrained = jnp.array([0.8, 0.2, 0.25, 0.75, 0.75, 0.5, np.log(2), np.log(2), 0, 1])
+    actual = full_inference_jax_unconstrained(flat, normalize_rule_weights=False, **inputs)
+    normalized = full_inference_jax_unconstrained(flat, normalize_rule_weights=True, **inputs)
+    assert_allclose(actual, full_inference_jax(constrained, **inputs), atol=1e-9)
+    assert not np.allclose(actual, normalized)
+
+
+def _unconstrained_case():
+    """Six rules, two attributes with unsorted reference values, and five grades."""
+    rng = np.random.default_rng(42)
+    rv = [np.array([1.0, -1.0]), np.array([2.0, 0.0, 1.0])]
+    indices = build_rule_antecedent_indices(rv)
+    flat = jnp.asarray(np.concatenate([rng.normal(size=len(indices) * (5 + 1 + 2)), *rv]))
+    return flat, {
+        "X": jnp.array([[-0.5, 0.25], [0.25, 1.5]]),
+        "consequent_rv": jnp.arange(5.0),
+        "rule_antecedent_indices": jnp.asarray(indices),
+        "n_rules": len(indices),
+        "n_consequents": 5,
+        "n_attributes": 2,
+        "rv_lengths": (2, 3),
+    }
+
+
+@pytest.mark.parametrize("group_sizes", [None, (2, 3)])
+@pytest.mark.parametrize("allow_incomplete", [False, True])
+@pytest.mark.parametrize("normalize_rule_weights", [False, True])
+def test_unconstrained_inference_constraints(group_sizes, allow_incomplete, normalize_rule_weights):
+    """Inspect the parameters passed to inference before activation normalizes the weights."""
+    flat, inputs = _unconstrained_case()
+    with patch("desdeo_brb.jax_backend.full_inference_jax", wraps=full_inference_jax) as infer:
+        full_inference_jax_unconstrained(
+            flat,
+            **inputs,
+            group_sizes=group_sizes,
+            allow_incomplete=allow_incomplete,
+            normalize_rule_weights=normalize_rule_weights,
+        )
+
+    n, grades = inputs["n_rules"], inputs["n_consequents"]
+    cuts = np.cumsum([n * grades, n, n * inputs["n_attributes"]])
+    logits, raw_rules, raw_attributes, _ = np.split(np.asarray(flat), cuts)
+    beliefs, rules, attributes, refs = np.split(np.asarray(infer.call_args.args[0]), cuts)
+
+    start = 0
+    for size in group_sizes or (grades,):
+        block = beliefs.reshape(n, grades)[:, start : start + size]
+        assert np.all(block > 0)
+        if allow_incomplete:
+            # The missing mass is the probability of a hidden grade with logit zero.
+            raw = logits.reshape(n, grades)[:, start : start + size]
+            assert np.all(block.sum(axis=1) < 1)
+            assert_allclose(1 - block.sum(axis=1), 1 / (1 + np.exp(raw).sum(axis=1)))
+        else:
+            assert_allclose(block.sum(axis=1), 1.0, atol=1e-9)
+        start += size
+
+    assert np.all((rules > 0) & (rules < 1))
+    if normalize_rule_weights:
+        assert_allclose(rules.sum(), 1.0, atol=1e-9)
+    else:
+        assert_allclose(rules, 1 / (1 + np.exp(-raw_rules)))
+    assert np.all(attributes > 0)
+    assert_allclose(attributes, np.logaddexp(0, raw_attributes))
+    assert_allclose(refs, [-1, 1, 0, 1, 2])
+
+
+def test_unconstrained_inference_jit_and_grad():
+    """The optimizer can differentiate through the compiled multi-output prediction."""
+    flat, inputs = _unconstrained_case()
+    inputs.update(group_sizes=(2, 3), normalize_rule_weights=False, allow_incomplete=True)
+    output = full_inference_jax_unconstrained_jit(flat, **inputs)
+    assert output.shape == (2, 2)
+    assert_allclose(output, full_inference_jax_unconstrained(flat, **inputs), atol=1e-9)
+
+    def loss(params):
+        return jnp.sum(full_inference_jax_unconstrained_jit(params, **inputs) ** 2)
+
+    grad = jax.grad(loss)(flat)
+    assert grad.shape == flat.shape
+    assert jnp.all(jnp.isfinite(grad))
+    assert jnp.any(grad != 0)
 
 
 def test_backends_agree_when_a_utility_function_is_given():
