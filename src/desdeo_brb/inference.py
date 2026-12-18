@@ -37,6 +37,16 @@ def input_transform(X: np.ndarray, referential_values: list[np.ndarray]) -> list
         belief degree 1.0 at the last referential value. At most two adjacent
         referential values receive nonzero belief, and they always sum to 1.
     """
+    X = np.asarray(X)
+    if X.ndim != 2:
+        raise ValueError(f"X must be a 2-D array of shape (n_samples, n_attributes), got shape {X.shape}.")
+    if len(referential_values) == 0:
+        raise ValueError("referential_values must be non-empty and contain one array per attribute.")
+    if X.shape[1] != len(referential_values):
+        raise ValueError(
+            f"X has {X.shape[1]} attributes but referential_values describes {len(referential_values)}."
+        )
+
     n_samples = X.shape[0]
     alphas: list[np.ndarray] = []
 

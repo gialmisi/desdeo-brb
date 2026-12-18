@@ -329,7 +329,7 @@ class RuleBase(BaseModel):
             Rule 7: IF x1 is {1: 0.300, 2: 0.700} THEN {...} [w=0.010]
 
         Args:
-            k: Rule index (0-based).
+            k: Rule index (0-based). Negative indices are not supported.
             attribute_names: Display names for each attribute. If ``None``,
                 uses ``x1, x2, ...``.
             consequent_name: Display name for the consequent: one name for a
@@ -340,11 +340,19 @@ class RuleBase(BaseModel):
                 belief degree is below 0.001.
 
         Raises:
-            ValueError: If a single consequent name is given for several
-                outputs, or a sequence does not have one name per output.
+            IndexError: If ``k`` is out of range.
+            ValueError: If ``attribute_names`` has the wrong length, a single
+                consequent name is given for several outputs, or a sequence
+                does not have one name per output.
         """
+        if k < 0 or k >= self.n_rules:
+            raise IndexError(f"Rule index k={k} is out of range for RuleBase with {self.n_rules} rules.")
         if attribute_names is None:
             attribute_names = [f"x{i + 1}" for i in range(self.n_attributes)]
+        elif len(attribute_names) != self.n_attributes:
+            raise ValueError(
+                f"attribute_names has {len(attribute_names)} entries but RuleBase has {self.n_attributes} attributes."
+            )
         threshold = 0.0 if show_zero_beliefs else 0.001
 
         # Build the IF clause

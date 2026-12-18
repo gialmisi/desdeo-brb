@@ -203,6 +203,22 @@ def test_describe_all_rules():
     assert len(lines) == rb.n_rules
 
 
+def test_describe_rule_rejects_out_of_bounds_index():
+    """Out-of-range rule index raises a clear IndexError."""
+    rb = _make_valid_rule_base()
+    with pytest.raises(IndexError, match="Rule index k=10 is out of range for RuleBase with 6 rules"):
+        rb.describe_rule(10)
+    with pytest.raises(IndexError, match="Rule index k=-1 is out of range for RuleBase with 6 rules"):
+        rb.describe_rule(-1)
+
+
+def test_describe_rule_rejects_wrong_attribute_names_length():
+    """attribute_names must match the number of attributes."""
+    rb = _make_valid_rule_base()
+    with pytest.raises(ValueError, match="attribute_names has 1 entries but RuleBase has 2 attributes"):
+        rb.describe_rule(0, attribute_names=["x1"])
+
+
 def test_explain_basic():
     """explain produces readable output with expected sections."""
     result = InferenceResult(

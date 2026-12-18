@@ -83,6 +83,24 @@ def test_input_transform_varying_lengths():
     assert_allclose(alphas[1][0], [0.5, 0.5])
 
 
+def test_input_transform_rejects_attribute_count_mismatch():
+    """Mismatched X columns and referential_values lengths raise ValueError."""
+    import pytest
+
+    with pytest.raises(ValueError, match="X has 1 attributes but referential_values describes 3"):
+        input_transform(np.zeros((4, 1)), [np.array([0.0, 1.0])] * 3)
+    with pytest.raises(ValueError, match="X has 3 attributes but referential_values describes 1"):
+        input_transform(np.zeros((4, 3)), [np.array([0.0, 1.0])])
+
+
+def test_input_transform_rejects_empty_referential_values():
+    """Empty referential_values is invalid input."""
+    import pytest
+
+    with pytest.raises(ValueError, match="referential_values must be non-empty"):
+        input_transform(np.zeros((4, 1)), [])
+
+
 # compute_activation_weights tests
 
 
